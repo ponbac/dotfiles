@@ -22,6 +22,8 @@ Guidance:
 - Use `schema.make(...)` when construction is trusted.
 - Use `schema.makeEffect(...)` when construction failure should stay in the Effect error channel.
 - Decode unknown input at boundaries with `Schema.decodeUnknownEffect(...)` by default.
+- When the value is already typed as the schema's encoded type, use `Schema.decodeEffect(...)` so the compiler keeps checking the input.
+- Check a value against a Schema class at runtime with `Schema.is(X)`.
 - Use `Schema.decodeUnknownSync(...)` only in scripts, tests, or startup paths where throwing is acceptable.
 - Use `Schema.decodeUnknownOption(...)` only when mismatch details are intentionally discarded.
 - Use `Schema.decodeUnknownResult(...)` for pure code that wants explicit success/failure without Effect.
@@ -113,8 +115,9 @@ Guidance:
 
 ```ts
 export class PersistenceError extends Schema.TaggedError<PersistenceError>()(
-  "UserRepo.PersistenceError",
+  "@app/UserRepo/PersistenceError",
   {
+    message: Schema.String,
     operation: Schema.String,
     cause: Schema.Defect(),
   },
@@ -123,6 +126,14 @@ export class PersistenceError extends Schema.TaggedError<PersistenceError>()(
 
 Guidance:
 
+- Namespace the tag (`@app/<area>/<Name>`) so it stays unique across packages and greppable in logs. A tag that is already on the wire or persisted keeps its value.
+- Give every error a `message` and schema-typed context fields (branded IDs, not bare strings).
+- Carry the underlying failure in a `Schema.Defect()` cause. A stringified or discarded cause loses the stack that explains the failure.
+- Build `message` at the construction site or in a static factory, and keep the generated constructor: overriding it breaks decoding.
+- In a generator, fail with `yield* new MyError(...)`.
+- Narrow with `Effect.catchTag` / `Effect.catchTags`, an exhaustive `_tag` match, or `Schema.is(MyError)`.
+- Keep the error union typed end to end. A helper that takes `error: unknown` stops the compiler from noticing a new failure.
+- Reserve `Effect.die` and `Effect.orDie` for real defects, with the reason written at the site.
 - Map infrastructure failures into domain-specific tagged errors at service boundaries.
 - Include operation labels when they help diagnose adapter, persistence, provider, or transport failures.
 - Use schema unions for public API or transport error surfaces.

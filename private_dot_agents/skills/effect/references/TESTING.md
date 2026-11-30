@@ -12,6 +12,7 @@ Use this when writing Effect tests, tests involving time, retry, schedules, conc
 - Fork sleeping effects before advancing `TestClock`.
 - Avoid arbitrary `Effect.sleep(...)` in tests; it usually makes tests slow and flaky.
 - Assert typed failures, rollback, interruption, finalization, retry bounds, idempotency, concurrency laws, and malformed persistence where relevant.
+- Read a typed failure with `Effect.flip` (or `Effect.exit`) and assert on its `_tag` and fields, not on a stringified `Cause`.
 
 ```ts
 it.effect("finds a user", () =>
@@ -84,7 +85,7 @@ export const testLayer = Layer.effectContext(
     const service = TestService.of({
       send: Effect.fn("Notifier.Test.send")(function* (message) {
         const failure = yield* Ref.getAndSet(nextFailure, Option.none())
-        if (Option.isSome(failure)) return yield* Effect.fail(failure.value)
+        if (Option.isSome(failure)) return yield* failure.value
         yield* Ref.update(sent, (messages) => [...messages, message])
       }),
       sentMessages: Effect.fn("Notifier.Test.sentMessages")(function* () {

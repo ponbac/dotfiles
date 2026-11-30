@@ -1,7 +1,7 @@
 ---
 name: effect
 description: |
-  Opinionated guide for building production TypeScript applications with Effect v4. Use when implementing Effect workflows, services, layers, schemas, configuration, schedules, caches, streams, HTTP clients, or tests.
+  Opinionated guide for building production TypeScript applications with Effect v4. Use when implementing Effect workflows, services, layers, schemas, errors, configuration, schedules, caches, streams, HTTP clients, HTTP API servers, Effect lint rules, or tests.
 license: MIT
 ---
 
@@ -17,19 +17,21 @@ Check these before guessing:
 - the project-pinned `effect` package source and version
 - current upstream Effect source when the installed package does not answer the question
 
-The examples target `4.0.0-rc.117`. For another prerelease, follow its pinned source rather than changing dependencies to fit the skill. `Schema.TaggedErrorClass` was renamed to `Schema.TaggedError` in `4.0.0-beta.104`; use the constructor actually exported by the installed release.
+The examples target Effect `4.1` and were type-checked against `4.1.7`. HTTP modules are `effect/http` and `effect/http-api`. For another release, follow its pinned source rather than changing dependencies to fit the skill; prereleases used other names (`effect/unstable/http`, `Schema.TaggedErrorClass`).
 
 ## Branch Chooser
 
 Read only the branch references that match the task.
 
-- Data models, schemas, brands, variants, optional keys, or decoders: read `references/SCHEMA.md`.
+- Data models, schemas, brands, variants, optional keys, decoders, or typed error classes: read `references/SCHEMA.md`.
 - Services, module surfaces, layers, runtime wiring, errors, `Effect.fn`, or test services: read `references/SERVICES_LAYERS.md`.
 - Runtime config, env variables, `ConfigProvider`, or `layerConfig`: read `references/CONFIG.md`.
 - Retry, repeat, polling, backoff, jitter, rate-limit-aware policies, or pass loops: read `references/SCHEDULING.md`.
 - Memoization, per-key TTL caches, deduplicating concurrent lookups, or request batching: read `references/CACHING.md`.
 - Streams, event sources, async iterables, queues/pubsubs, pagination, backpressure, or stream consumers: read `references/STREAMS.md`.
 - Outgoing HTTP calls, Effect HttpClient, status handling, or HTTP rate limiting: read `references/HTTP_CLIENTS.md`.
+- HTTP API endpoints, handler groups, error statuses, or schema-error middleware: read `references/HTTP_SERVERS.md`.
+- `@effect/tsgo`, oxlint presets, Effect lint rules, or a lint gate: read `references/LINT.md`.
 - Effect tests, time, sleeps, concurrency synchronization, or fakes: read `references/TESTING.md`.
 
 If a task spans several branches, read all matching files before editing.
@@ -42,7 +44,8 @@ If a task spans several branches, read all matching files before editing.
 - Prefer `Context.Service` for application services when the codebase has not standardized on another current service-tag style.
 - Build real service implementations with `Layer.effect(Service, Effect.gen(...))` and return `Service.of({ ... })`.
 - Model records with `Schema.Struct(...)` plus a same-name `interface`.
-- Model typed Effect errors with `Schema.TaggedError`.
+- Model typed Effect errors with `Schema.TaggedError`: a namespaced tag, a `message`, and the underlying failure in a `Schema.Defect()` cause. Fail with `yield* new MyError(...)`.
+- Branch with plain `if`, early return and ternary inside generators. `Match` is for tagged and literal unions.
 - Read runtime config through `Config`, not direct `process.env` access in application logic.
 - Use `DateTime.now` for clock-controlled time, `DateTime.make` for untrusted date inputs, and `DateTime.format*` / `DateTime.distance` for formatting and date arithmetic. Use `makeUnsafe` only for already validated inputs.
 - Use `Schedule` for retry, repeat, polling, pacing, and backoff policies.
@@ -60,6 +63,9 @@ If a task spans several branches, read all matching files before editing.
 - Boundary-crossing tagged union: `Schema.TaggedUnion(...)` with `.cases`, `.guards`, and `.match`.
 - External/custom discriminator such as `type`: `Schema.Struct({ type: Schema.tag("variant"), ... })` plus `Schema.toTaggedUnion("type")` when union helpers are needed.
 - Expected typed failure: `Schema.TaggedError`.
+- Failure an HTTP client can tell apart: `Schema.TaggedError` with an `httpApiStatus`, listed in the endpoint's `error`.
+- Runtime check on a Schema class or error: `Schema.is(X)`.
+- Value already typed as the schema's encoded type: `Schema.decodeEffect(...)`.
 - Unknown boundary payload: `Schema.decodeUnknownEffect(...)`.
 - Service boundary: `Context.Service<Service, Interface>()(...)` plus `Layer.effect(...)` plus `Service.of(...)`.
 - Public or non-trivial internal service method: `Effect.fn("Domain.operation")`.
@@ -79,7 +85,7 @@ If a task spans several branches, read all matching files before editing.
 
 ## Boundary Rules
 
-- Keep HTTP handlers thin: decode input, read context, call services, map typed errors to transport responses.
+- Keep HTTP handlers thin: read request context, call services, shape the response. Errors declare their own HTTP status, so a handler fails with the service's error untranslated.
 - Keep business rules in services or domain functions, not transport handlers.
 - Wrap HTTP clients, SDKs, CLIs, and external integrations in named effects at adapter boundaries.
 - Decode persisted rows with Schema or SQL-specific helpers when values are not trivially trusted.

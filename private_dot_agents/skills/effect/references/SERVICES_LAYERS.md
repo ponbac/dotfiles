@@ -29,8 +29,8 @@ export const layer = Layer.effect(
 )
 
 export class NotFound extends Schema.TaggedError<NotFound>()(
-  "UserRepo.NotFound",
-  { id: UserId },
+  "@app/UserRepo/NotFound",
+  { message: Schema.String, id: UserId },
 ) {}
 
 export * as UserRepo from "./user-repo.js"
@@ -64,9 +64,25 @@ Guidance:
 - Sibling modules import that namespace from the owning leaf; they do not import through their own aggregate barrel.
 - Folder and package barrels relay established leaf identities with `export { UserRepo } from "./user-repo.js"`.
 - The resulting `UserRepo.UserRepo === UserRepo` self-reference is unusual. Use this pattern only where the runtime and toolchain support it; otherwise use named exports or a separate barrel.
+- Write out each method's success and error types in `Interface`; an interface inferred with `ReturnType<typeof make>` hides the contract from readers and reviewers.
+- Acquire dependencies once in the layer constructor. Service methods require nothing from the environment except request-scoped context (transaction, tenant, current user).
 - Export only intentional surface; keep local schemas, row codecs, helpers, and implementation details unexported.
 - Do not introduce TypeScript `namespace` declarations for organization.
-- Use a named service class such as `class UserRepo extends Context.Service...` when an external library or existing codebase does not use module namespace style.
+- Use a named service class such as `class UserRepo extends Context.Service...` when an external library or existing codebase does not use module namespace style. That style keeps the constructor and layer on the class:
+
+```ts
+export class UserRepo extends Context.Service<UserRepo, UserRepoApi>()("@app/UserRepo", {
+  make: Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+    const get = Effect.fn("UserRepo.get")(function* (id: UserId) {
+      // ...
+    })
+    return { get } satisfies UserRepoApi
+  }),
+}) {
+  static readonly layer = Layer.effect(this, this.make)
+}
+```
 
 ## Layer Constructors
 
@@ -115,6 +131,7 @@ Guidance:
 - Use `Layer.provideMerge(...)` only when the dependency should remain exposed for downstream consumers.
 - Use `Layer.mergeAll(...)` for independent exposed layers.
 - Prefer flat, topologically sorted runtime layer values with named subgraphs.
+- Compose one service graph at the app root and build it at boot, so bad configuration fails the start rather than the first request.
 - Avoid using `provideMerge` as a blind make-it-compile tool.
 - Avoid hiding important authority or lifecycle dependencies behind broad invisible provisioning.
 
