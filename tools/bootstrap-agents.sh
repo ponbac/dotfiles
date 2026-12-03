@@ -96,7 +96,7 @@ case "$(hostname)" in
     t3code-nightly-update
     systemctl --user daemon-reload
     systemctl --user enable --now t3code-nightly-update.timer grok-bot-update.timer
-    # Stage packages asynchronously; never ask for root or quit Grok during sync.
+    # Select Grok's next launch asynchronously; never quit a running app.
     systemctl --user start --no-block grok-bot-update.service
     ;;
 esac

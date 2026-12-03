@@ -5,10 +5,8 @@ const path = require('path')
 const { app, Tray, Menu, BrowserWindow } = require('electron')
 
 const ICON_CANDIDATES = [
-  '/usr/share/icons/hicolor/48x48/apps/grok-bot.png',
-  '/usr/share/icons/hicolor/64x64/apps/grok-bot.png',
-  '/usr/share/icons/hicolor/32x32/apps/grok-bot.png',
   path.join(process.resourcesPath || '', 'icon.png'),
+  '/usr/share/icons/hicolor/48x48/apps/grok-bot.png',
 ]
 
 let tray = null

@@ -621,74 +621,57 @@ update can blank it until the plugin catches up.
 
 ## Grok Bot stable updates (Omarchy desktops only)
 
-Both desktops retain the native **`grok-bot-bin` pacman package**, but no longer
-need to wait for AUR version bumps. `grok-bot-update` reads the official stable
-Linux manifest at `https://api2.cursor.sh/updates/api/download/stable/linux-x64/sand`,
-validates its version/commit/exact official `.deb` URL, and uses `makepkg` as the
-normal user. Debian maintainer scripts are never run. The downloaded RPM is not
-installed or needed: the feed provides the matching Debian payload directly.
+`grok-bot-update` uses Cursor's official stable Linux feed at
+`https://api2.cursor.sh/updates/api/download/stable/linux-x64/sand`. It validates
+stable version, commit, exact HTTPS `.deb` URL, and the extracted app's identity.
+Only the app payload is unpacked; Debian maintainer scripts never run. Releases
+are staged under `~/.local/share/grok-bot/versions/` and selected by an atomic
+`current` symlink. The launcher resolves the version once per launch. Updates
+require no approval, never downgrade the selected version, and never quit or
+restart the running app. To pick up an update, quit via the tray and reopen.
 
-Chezmoi manages `~/.local/bin/grok-bot-update`, the recipe and AUR-derived ISC
-helpers under `~/.local/share/grok-bot-packaging/`, and the user service/timer.
-They are excluded on `dev-1` and unknown hosts; runtime also permits only the two
-x86_64 Omarchy hosts. Packages and receipts stay host-local in
-`~/.cache/grok-bot-update/packages/`, never in Git. Requires the existing package,
-Arch build tools (`makepkg`, `fakeroot`, `bsdtar`, Python), curl and notify-send.
+The same `grok-bot.desktop` ID handles both `grokbot:` and `sand:` links and
+launches the selected build through the graphical user manager. We preserve the
+AUR-derived packed-ASAR StatusNotifier tray and hide-on-close, the fontconfig
+workaround, and the `grok-bot` Hyprland app ID. No `--no-sandbox` or setuid helper:
+both desktops use unprivileged user namespaces and have AppArmor disabled. If
+that changes, review the sandbox policy instead of bypassing it. The ASAR helper
+rejects unexpected main entrypoints; upstream state-format changes can still
+require an Omabot update. The helpers retain the AUR authors' ISC license.
 
-The recipe retains the fontconfig launcher workaround, `sand` alias, desktop
-entry, MIME handlers, AppArmor profile and packed-ASAR StatusNotifier tray with
-hide-on-close. It refuses an unexpected upstream main entrypoint instead of
-silently generating a broken wrapper. Chromium's sandbox is **not disabled**;
-these hosts use unprivileged user namespaces, not a setuid helper. These local
-patches are based on the AUR `grok-bot-bin` recipe by falser/rafaeloledo. Future
-upstream Electron or state-format changes can still require a packaging/Omabot
-review; unchanged entrypoint paths alone are not proof of compatibility.
-
-The timer checks **every eight hours** (00:00, 08:00 and 16:00 local time), with
-up to five minutes of jitter. Persistent calendar checks catch missed runs but
-do not wake the laptop. There is no additional boot/login check. It stages
-packages and notifies once delivery succeeds; it **never installs as root,
-quits/restarts the app, or changes profiles**.
-Installing remains an explicit authenticated action after quitting via the tray:
+The timer checks **every eight hours** (00:00, 08:00 and 16:00 local time, up to
+five minutes of jitter). Persistent checks catch missed runs when the user
+manager is running; they do not wake a sleeping machine. `dotsync`/bootstrap
+starts the timer and requests an immediate check. Plain `chezmoi apply` only
+installs launcher, helpers and unit files. Nothing is installed on `dev-1`.
 
 ```sh
-grok-bot-update --check       # metadata-only; no local writes
-grok-bot-update --status      # installed and staged versions, offline
-grok-bot-update               # download/build/stage; safe while app runs
-grok-bot-update --install     # quit app first; sudo in terminal / polkit in GUI
+~/.local/bin/grok-bot-update --check   # metadata only
+~/.local/bin/grok-bot-update --status  # selected version, offline
 systemctl --user daemon-reload
 systemctl --user enable --now grok-bot-update.timer
+systemctl --user start grok-bot-update.service  # check and select now
 journalctl --user -u grok-bot-update.service -n 30
 ```
 
-Normal system/AUR upgrades remain available. Equal/newer installed versions
-(including higher Arch pkgrel/epoch) are skipped; installation rechecks after
-building. Do not run another package manager concurrently with `--install`,
-including during authentication. No passwordless sudo policy is installed.
-`dotsync`/bootstrap enables the timer and asynchronously stages Grok; plain
-`chezmoi apply` only installs the files. The system-installed desktop launcher
-is still the only Grok launch owner; there is no second user-space app copy.
+The existing native package can be kept as a migration fallback. Once the
+managed launcher is verified and the app is closed, remove it with
+`sudo pacman -R grok-bot-bin` (not `-Rs`: retain the runtime libraries). Until
+then use the desktop entry or `~/.local/bin/grok-bot` explicitly; `/usr/bin`
+precedes `~/.local/bin` on these hosts. The old package cache stays untouched.
 
-**Trust:** the upstream feed currently supplies no publisher checksum/signature.
-Downloads rely on HTTPS from the validated official URL. Local SHA-256 receipts
-and makepkg source checks detect subsequent cache/source corruption; they do not
-establish independent publisher authentication. Checks/builds fail without
-changing the installed app. Previous staged packages are retained, with no
-unattended deletion; monitor disk use. A failed notification is retried without
-rebuilding. A failed service is visible in `systemctl --user --failed`/the journal.
+**Trust and rollback:** the feed has no publisher digest/signature, so downloads
+rely on HTTPS from the validated official URL. Failed staging leaves the previous
+selection in place. Old versions stay on disk; review running processes and disk
+usage before manual cleanup. Before the first user-local launch, keep a private
+host-local profile backup under `~/.local/state/grok-bot-upgrade-backups/`.
+Rolling back after a profile migration may require the matching snapshot and
+older binary. Never sync Grok profiles, credentials, or Omabot caches.
 
-Before the first 0.75.0 launch, profiles were backed up privately under
-`~/.local/state/grok-bot-upgrade-backups/` on each upgraded host. Rollback after
-an app migration requires the matching profile snapshot as well as the old
-pacman package (the existing AUR cache retains 0.72.1); an older executable alone
-is not a safe database downgrade. Never sync Grok profiles, credentials, roster
-blobs or Omabot's avatar cache between machines.
-
-Validation: run `python3 -B -m unittest discover -s tools -p 'test_grok_bot_update.py' -v`.
-Runtime upgrade checks compare Omabot's aggregate counts/liveness, the reported
-app version, the Hyprland app class and tray registration, without exporting bot
-names, conversations or tokens. The existing `v1.0.1-ponbac.4` plugin remains
-pinned unless runtime evidence requires a fix.
+Validation: `python3 -B -m unittest discover -s tools -p 'test_grok_bot_update.py' -v`.
+Check native Wayland, window class, tray registration and hide-on-close after the
+cutover. Check Omabot using aggregate state only, without exporting bot names,
+conversations or tokens.
 
 ## dev-1 disk cleanup (dev-1 only)
 

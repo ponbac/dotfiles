@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Grok Bot
+Exec=/usr/bin/systemd-run --user --collect --quiet -- {{ .chezmoi.homeDir }}/.local/bin/grok-bot %U
+Terminal=false
+Type=Application
+Icon=grok-bot
+StartupWMClass=grok-bot
+Comment=Grok Bot desktop agent
+MimeType=x-scheme-handler/grokbot;x-scheme-handler/sand;
+Categories=Development;

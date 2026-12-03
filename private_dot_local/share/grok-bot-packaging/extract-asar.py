@@ -130,7 +130,7 @@ def pack(src: Path, asar_path: Path, unpacked: set[str]) -> None:
     asar_path.write_bytes(prefix + header_pickle + b"".join(blobs))
 
 
-def inject_tray(asar_path: Path, unpacked_dir: Path, tray_path: Path) -> None:
+def inject_tray(asar_path: Path, unpacked_dir: Path, tray_path: Path, version: str) -> None:
     """Keep the asar packed. Add a main-process wrapper and rewrite package.json."""
     keep_unpacked = unpacked_paths(asar_path)
     with tempfile.TemporaryDirectory(prefix="asar-inject-") as tmp:
@@ -140,6 +140,8 @@ def inject_tray(asar_path: Path, unpacked_dir: Path, tray_path: Path) -> None:
             shutil.copytree(unpacked_dir, dest, dirs_exist_ok=True)
         pkg_path = dest / "package.json"
         data = json.loads(pkg_path.read_text())
+        if data.get("version") != version or data.get("productName") != "Grok Bot":
+            raise ValueError("Payload identity does not match the stable release")
         if data.get("main") != "dist/electron-main/main.cjs":
             raise ValueError("Upstream entrypoint changed; tray wrapper needs review")
         if not (dest / data["main"]).is_file():
@@ -155,17 +157,21 @@ def main() -> int:
     if len(sys.argv) == 3:
         extract(Path(sys.argv[1]), Path(sys.argv[2]))
         return 0
-    if len(sys.argv) == 5 and sys.argv[1] == "inject-tray":
-        inject_tray(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]))
+    if len(sys.argv) == 6 and sys.argv[1] == "inject-tray":
+        inject_tray(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), sys.argv[5])
         return 0
     print(
         "usage:\n"
         f"  {sys.argv[0]} <archive.asar> <dest-dir>\n"
-        f"  {sys.argv[0]} inject-tray <archive.asar> <asar.unpacked> <linux-tray.cjs>",
+        f"  {sys.argv[0]} inject-tray <archive.asar> <asar.unpacked> <linux-tray.cjs> <version>",
         file=sys.stderr,
     )
     return 2
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError, struct.error) as error:
+        print(f"extract-asar: {error}", file=sys.stderr)
+        raise SystemExit(1) from None

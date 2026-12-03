@@ -3,6 +3,12 @@
 .pi/agent/extensions/subagents
 {{- end }}
 
+# Grok Bot now uses an unprivileged payload; keep historical packages in the cache.
+{{- if has .chezmoi.hostname (list "omarchy" "omarchy-laptop") }}
+.local/share/grok-bot-packaging/PKGBUILD.in
+.local/share/grok-bot-packaging/grok-bot.sh
+{{- end }}
+
 # Retire only the superseded custom T3 Code launchers on Omarchy desktops.
 {{- if has .chezmoi.hostname (list "omarchy" "omarchy-laptop") }}
 .local/share/applications/t3code.desktop

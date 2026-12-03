@@ -43,7 +43,11 @@ manifests
 .config/systemd/user/omarchy-agent-usage-cursor.*
 .config/systemd/user/t3code-nightly-update.*
 .config/systemd/user/grok-bot-update.*
+.local/bin/grok-bot
 .local/bin/grok-bot-update
+.local/bin/sand
+.local/share/applications/grok-bot.desktop
+.local/share/icons/grok-bot.png
 .local/bin/desktop-package-migrate
 .local/share/grok-bot-packaging
 .local/share/omarchy-overrides

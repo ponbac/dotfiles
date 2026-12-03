@@ -1,42 +1,34 @@
 #!/usr/bin/python3
-"""Stage native Arch packages from Grok Bot's official stable Linux feed.
+"""Stage and activate the official stable Linux build for the next Grok Bot launch."""
 
-Default: check/build/notify only. --install requires a closed app and interactive
-sudo or graphical polkit authentication. Never quits apps or enables native updates.
-"""
 import argparse
 import fcntl
-import hashlib
 import json
 import os
 from pathlib import Path
 import platform
 import re
-import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 
 API = 'https://api2.cursor.sh/updates/api/download/stable/linux-x64/sand'
-PACKAGING = Path.home() / '.local/share/grok-bot-packaging'
-CACHE = Path.home() / '.cache/grok-bot-update'
-SOURCES = ('PKGBUILD.in', 'grok-bot.sh', 'linux-tray.cjs', 'extract-asar.py')
+VERSION = r'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)'
+COMMIT = r'[a-f0-9]{40}'
+BUILD = re.compile(rf'({VERSION})-({COMMIT})')
 
 
 class UpdateError(Exception):
     pass
 
 
-def digest(path):
-    with path.open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
-
-
 def fetch(url, output=None):
-    command = ['curl', '--disable', '--fail', '--location', '--silent', '--show-error',
-               '--proto', '=https', '--proto-redir', '=https', '--connect-timeout', '15',
-               '--max-time', '300' if output else '60', '--retry', '2',
+    # The canonical manifest and payload URLs serve directly. Do not follow redirects
+    # or inherit curlrc policy. Upstream does not provide a publisher digest.
+    command = ['curl', '--disable', '--fail', '--silent', '--show-error',
+               '--proto', '=https', '--connect-timeout', '15', '--retry', '2',
+               '--max-time', '300' if output else '60',
                '--max-filesize', str(512 * 1024 * 1024 if output else 65536)]
     if output:
         command += ['--output', str(output)]
@@ -44,158 +36,111 @@ def fetch(url, output=None):
 
 
 def release_metadata(data):
-    """Trust only stable semver, exact commit and the canonical official deb URL."""
     if not isinstance(data, dict):
         raise UpdateError('Invalid upstream manifest')
     version, commit = data.get('version'), data.get('commitSha')
-    if not isinstance(version, str) or not re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)', version):
-        raise UpdateError('Unexpected upstream version; packaging review required')
-    if not isinstance(commit, str) or not re.fullmatch(r'[a-f0-9]{40}', commit):
+    if not isinstance(version, str) or not re.fullmatch(VERSION, version):
+        raise UpdateError('Unexpected stable version')
+    if not isinstance(commit, str) or not re.fullmatch(COMMIT, commit):
         raise UpdateError('Invalid release commit')
-    expected = f'https://downloads.cursor.com/grokbot/stable/{commit}/linux/x64/grok-bot_{version}_amd64.deb'
-    if data.get('debUrl') != expected:
+    url = f'https://downloads.cursor.com/grokbot/stable/{commit}/linux/x64/grok-bot_{version}_amd64.deb'
+    if data.get('debUrl') != url:
         raise UpdateError('Unexpected upstream download URL; refusing download')
-    return {'version': version, 'commit': commit, 'url': expected}
+    return version, commit, url
 
 
-def installed():
-    result = subprocess.run(['pacman', '-Q', 'grok-bot-bin'], capture_output=True, text=True)
-    if result.returncode:
-        raise UpdateError('Install grok-bot-bin through Omarchy first; this updater only upgrades it')
-    return result.stdout.split()[1]
+def current_version(root):
+    current = root / 'current'
+    if not os.path.lexists(current):
+        return None
+    if not current.is_symlink():
+        raise UpdateError('current is not a managed symlink')
+    parts = Path(os.readlink(current)).parts
+    match = BUILD.fullmatch(parts[1]) if len(parts) == 2 and parts[0] == 'versions' else None
+    executable = current / 'grok-bot'
+    if not match or not executable.is_file() or not os.access(executable, os.X_OK):
+        raise UpdateError('current does not point to a complete managed release')
+    return match[1]
 
 
-def newer(version, current):
-    return int(subprocess.check_output(['vercmp', version + '-1', current], text=True)) > 0
-
-
-def app_running():
-    # Match executable identity, not shell command strings or PID guesses.
-    executable = Path('/opt/Grok Bot/grok-bot')
-    for proc in Path('/proc').iterdir():
-        if not proc.name.isdigit():
-            continue
-        try:
-            if proc.stat().st_uid != os.getuid():
-                continue
-            target = os.readlink(proc / 'exe').removesuffix(' (deleted)')
-            if target == str(executable):
-                return True
-        except (FileNotFoundError, PermissionError, ProcessLookupError):
-            continue
-    return False
-
-
-def notify(message):
-    if not shutil.which('notify-send'):
-        return False
-    result = subprocess.run(['notify-send', '--app-name=Grok Bot updater', 'Grok Bot update', message],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10, check=False)
-    return result.returncode == 0
-
-
-def stage(release):
-    recipe_id = hashlib.sha256(b''.join((PACKAGING / name).read_bytes() for name in SOURCES)).hexdigest()[:16]
-    destination = CACHE / 'packages' / f"{release['version']}-{release['commit']}-{recipe_id}"
-    receipt = destination / 'receipt.json'
-    if receipt.exists():
-        data = json.loads(receipt.read_text())
-        package = destination / f"grok-bot-bin-{release['version']}-1-x86_64.pkg.tar.zst"
-        if data['release'] != release or digest(package) != data['sha256']:
-            raise UpdateError('Cached package changed; refusing reuse. Review the cache manually.')
-        return package, False
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='build-', dir=CACHE) as temp:
+def stage(root, packaging, version, commit, url):
+    destination = root / 'versions' / f'{version}-{commit}'
+    destination.parent.mkdir(exist_ok=True)
+    if os.path.lexists(destination):
+        raise UpdateError(f'Unselected release already exists: {destination}. Review it before retrying.')
+    with tempfile.TemporaryDirectory(prefix='.stage-', dir=root) as temp:
         build = Path(temp)
-        for name in SOURCES:
-            shutil.copyfile(PACKAGING / name, build / name)
-        deb = build / f"grok-bot_{release['version']}_amd64.deb"
-        fetch(release['url'], deb)
-        replacements = {
-            'VERSION': release['version'], 'DEB_SHA256': digest(deb),
-            'LAUNCHER_SHA256': digest(build / 'grok-bot.sh'),
-            'TRAY_SHA256': digest(build / 'linux-tray.cjs'),
-            'ASAR_SHA256': digest(build / 'extract-asar.py'),
-        }
-        recipe = (build / 'PKGBUILD.in').read_text()
-        for key, value in replacements.items():
-            recipe = recipe.replace('@' + key + '@', value)
-        (build / 'PKGBUILD').write_text(recipe)
-        env = os.environ.copy()
-        env.update(PKGDEST=str(build), SRCDEST=str(build), BUILDDIR=str(build),
-                   PKGEXT='.pkg.tar.zst')
-        subprocess.run(['makepkg', '--config', '/etc/makepkg.conf', '--clean', '--noconfirm'],
-                       cwd=build, env=env, check=True)
-        package = build / f"grok-bot-bin-{release['version']}-1-x86_64.pkg.tar.zst"
-        identity = subprocess.check_output(['pacman', '-Qp', str(package)], text=True).strip()
-        if identity != f"grok-bot-bin {release['version']}-1":
-            raise UpdateError('Built package identity mismatch')
-        # Publish only complete packages and their provenance, never partial downloads.
-        published = build / 'published'
-        published.mkdir()
-        shutil.move(package, published / package.name)
-        shutil.copyfile(build / 'PKGBUILD', published / 'PKGBUILD')
-        data = {'release': release, 'sha256': digest(published / package.name),
-                'recipe': recipe_id, 'verification': 'HTTPS upstream; locally computed SHA-256 (no publisher digest supplied)'}
-        (published / 'receipt.json').write_text(json.dumps(data, indent=2) + '\n')
-        published.rename(destination)
-    return destination / package.name, True
+        deb, payload = build / 'upstream.deb', build / 'payload.tar'
+        fetch(url, deb)
+        archive_env = {**os.environ, 'LC_ALL': 'C.UTF-8'}
+        with payload.open('wb') as archive:
+            subprocess.run(['bsdtar', '-xOf', deb, 'data.tar.*'], stdout=archive, env=archive_env, check=True)
+        subprocess.run(['bsdtar', '-xf', payload, '--no-same-owner', '--no-same-permissions',
+                        '-C', build, './opt/Grok Bot'], env=archive_env, check=True)
+        app = build / 'opt/Grok Bot'
+        executable = app / 'grok-bot'
+        if executable.is_symlink() or not executable.is_file() or not os.access(executable, os.X_OK):
+            raise UpdateError('Missing expected Grok Bot executable')
+        resources = app / 'resources'
+        if not (resources / 'icon.png').is_file():
+            raise UpdateError('Missing expected Grok Bot icon')
+        # Never use a setuid helper or run Debian maintainer scripts. Chromium
+        # uses the host's unprivileged user namespaces as with the Arch package.
+        (app / 'chrome-sandbox').chmod(0o755)
+        subprocess.run([sys.executable, packaging / 'extract-asar.py', 'inject-tray',
+                        resources / 'app.asar', resources / 'app.asar.unpacked',
+                        packaging / 'linux-tray.cjs', version], check=True)
+        link = build / 'next'
+        link.symlink_to(destination.relative_to(root))
+        app.rename(destination)
+        try:
+            link.replace(root / 'current')
+        except OSError:
+            destination.rename(app)
+            raise
+    print(f'Grok Bot {version} is ready for the next launch.')
 
 
-def main():
+def candidate(root):
+    current = current_version(root)
+    version, commit, url = release_metadata(json.loads(fetch(API)))
+    if current and tuple(map(int, version.split('.'))) <= tuple(map(int, current.split('.'))):
+        print(f'Keeping Grok Bot {current}; official stable is {version}.')
+        return None
+    return version, commit, url
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--check', action='store_true', help='Check metadata without writing files')
-    mode.add_argument('--status', action='store_true', help='Show installed version and cached packages offline')
-    mode.add_argument('--install', action='store_true', help='Stage, then authenticate to install; app must be closed')
-    args = parser.parse_args()
-    if socket.gethostname() not in ('omarchy', 'omarchy-laptop') or platform.machine() != 'x86_64':
-        raise UpdateError('Only the two x86_64 Omarchy hosts are supported')
-    if os.geteuid() == 0:
-        raise UpdateError('Run as your normal user; never build packages as root')
-    current = installed()
-    print('Installed:', current, flush=True)
-    if args.status:
-        for receipt in sorted((CACHE / 'packages').glob('*/receipt.json')):
-            print('Staged:', receipt.parent)
-        return
-    release = release_metadata(json.loads(fetch(API)))
-    print('Official stable:', release['version'], flush=True)
-    if args.check:
-        print('Update available' if newer(release['version'], current) else 'Already current; no downgrade')
-        return
-    CACHE.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with (CACHE / 'update.lock').open('w') as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise UpdateError('Another Grok Bot update is already running') from None
-        # Re-read after acquiring the lock. AUR may have installed a newer package.
-        if not newer(release['version'], installed()):
-            print('Already current; no downgrade')
-            return
-        package, _built = stage(release)
-        print('Staged:', package, flush=True)
-        if args.install:
-            if app_running():
-                raise UpdateError('Quit Grok Bot using its tray menu, then run grok-bot-update --install again')
-            # A system/AUR update may have completed while we downloaded/built.
-            if not newer(release['version'], installed()):
-                print('Already current; no downgrade')
-                return
-            command = ['sudo'] if sys.stdin.isatty() else ['pkexec']
-            # No passwordless policy, no package hooks of our own, no automatic restart.
-            subprocess.run([*command, '/usr/bin/pacman', '-U', '--noconfirm', str(package)], check=True)
+    mode.add_argument('--check', action='store_true', help='Check official metadata without writing files')
+    mode.add_argument('--status', action='store_true', help='Show the selected release offline')
+    args = parser.parse_args(argv)
+    try:
+        if socket.gethostname() not in ('omarchy', 'omarchy-laptop') or platform.machine() != 'x86_64':
+            raise UpdateError('Only the two x86_64 Omarchy hosts are supported')
+        if os.geteuid() == 0:
+            raise UpdateError('Run as your normal user')
+        share = Path.home() / '.local/share'
+        root = share / 'grok-bot'
+        if args.status:
+            print('Selected Grok Bot:', current_version(root) or 'not staged')
+        elif args.check:
+            release = candidate(root)
+            if release:
+                print(f'Grok Bot {release[0]} is available.')
         else:
-            notified = package.parent / 'notified'
-            if not notified.exists() and notify(
-                    f"{release['version']} is ready. Quit Grok Bot, then run grok-bot-update --install."):
-                notified.touch()
+            root.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with (root / '.update.lock').open('a') as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                release = candidate(root)
+                if release:
+                    stage(root, share / 'grok-bot-packaging', *release)
+        return 0
+    except (UpdateError, OSError, ValueError, subprocess.SubprocessError) as error:
+        print(f'grok-bot-update: {error}', file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':
-    try:
-        main()
-    except (UpdateError, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
-        print(f'grok-bot-update: {exc}', file=sys.stderr)
-        sys.exit(1)
+    sys.exit(main())

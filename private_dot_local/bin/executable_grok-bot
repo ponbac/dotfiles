@@ -1,0 +1,16 @@
+#!/bin/sh
+# Chromium bundles older fontconfig than Arch. Keep its caches usable.
+export FONTCONFIG_NO_CHECK_CACHE_VERSION=1
+
+# Resolve once so a timer update cannot change the path seen by a live process.
+root="$HOME/.local/share/grok-bot/current"
+if [ -L "$root" ]; then
+  root=$(readlink -e -- "$root") || exit 1
+  exec "$root/grok-bot" "$@"
+fi
+# Plain chezmoi apply installs the launcher before the first successful download.
+if [ -x /usr/bin/grok-bot ]; then
+  exec /usr/bin/grok-bot "$@"
+fi
+printf 'No Grok Bot release staged. Run: %s/.local/bin/grok-bot-update\n' "$HOME" >&2
+exit 1
