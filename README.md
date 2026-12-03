@@ -95,7 +95,10 @@ Bring those edits back and review them before using SSH deployment.
   from [vercel-labs/ui at `3647512`](https://github.com/vercel-labs/ui/tree/3647512865fe0242b749dd8981c51c75ad5f486b/packages/core/skills/ui-sdk),
   with its references and upstream license. Chezmoi installs it to
   `~/.agents/skills/ui-sdk` and links it from Claude's skill directory; no `npx`
-  step is needed on each host.
+  step is needed on each host. `socratic-tutor` is vendored the same way from
+  [janestreet/agent_skills at `7c6715c`](https://github.com/janestreet/agent_skills/tree/7c6715c29548a3b39d4a9545c698ee4fd17a7213/socratic-tutor),
+  with its MIT license. It may trigger on "teach me" / "quiz me"; the manual
+  `teach` skill builds a multi-session learning workspace instead.
 - Antigravity (`agy`) reads the whole shared library through
   `~/.gemini/config/skills.json`, which points at `~/.agents/skills`; no per-skill
   links. It honors `disable-model-invocation`. Omarchy's own links in
