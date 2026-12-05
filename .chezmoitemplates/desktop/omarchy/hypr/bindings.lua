@@ -8,6 +8,12 @@ o.bind("SUPER + ALT + F", "Force full screen", hl.dsp.window.fullscreen({ mode =
 
 o.bind("SUPER + SHIFT + T", "Activity", { tui = "btop" })
 
+-- Omarchy 4.6 swapped Nautilus for Folio; keep Nautilus as the file manager.
+hl.unbind("SUPER + SHIFT + F")
+hl.unbind("SUPER + ALT + SHIFT + F")
+o.bind("SUPER + SHIFT + F", "File manager", "uwsm-app -- nautilus --new-window")
+o.bind("SUPER + ALT + SHIFT + F", "File manager (cwd)", "uwsm-app -- nautilus --new-window \"$(omarchy-cmd-terminal-cwd)\"")
+
 -- Move Omarchy's launcher from SUPER+SPACE, replacing the apps-only menu.
 hl.unbind("SUPER + SPACE")
 hl.unbind("SUPER + ALT + SPACE")

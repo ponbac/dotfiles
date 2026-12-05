@@ -86,6 +86,16 @@
     "position": "top"
   },
   "dock": {
+    "pinned": [
+      "org.gnome.Nautilus",
+      "omarchy-browser",
+      "omarchy-terminal",
+      "omarchy-agent",
+      "omacalc",
+      "omawrite",
+      "cliamp",
+      "Game Vibes"
+    ],
     "visibility": "hidden"
   },
   "idle": {
