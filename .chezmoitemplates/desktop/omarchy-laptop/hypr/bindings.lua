@@ -28,6 +28,12 @@ o.bind("SUPER + ALT + SPACE", "Omarchy menu", "omarchy-menu toggle root")
 hl.unbind("PRINT")
 o.bind("PRINT", "Screenshot", "omasnap")
 
+-- Omarchy 4.6 swapped Nautilus for Folio; keep Nautilus as the file manager.
+hl.unbind("SUPER + SHIFT + F")
+hl.unbind("SUPER + ALT + SHIFT + F")
+o.bind("SUPER + SHIFT + F", "File manager", "uwsm-app -- nautilus --new-window")
+o.bind("SUPER + ALT + SHIFT + F", "File manager (cwd)", "uwsm-app -- nautilus --new-window \"$(omarchy-cmd-terminal-cwd)\"")
+
 --   omarchy menu keybindings --print
 
 -- To disable every Omarchy default binding, set this in
