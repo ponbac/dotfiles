@@ -1,1 +1,1 @@
-{{ include (joinPath .chezmoi.sourceDir ".chezmoitemplates" "desktop" .chezmoi.hostname "omarchy/plugins/ponbac.bar/Bar.qml") }}
+{{- $f := joinPath .chezmoi.sourceDir ".chezmoitemplates" "desktop" .chezmoi.hostname "omarchy/plugins/ponbac.bar/Bar.qml" -}}{{- if stat $f -}}{{ include $f }}{{- end -}}

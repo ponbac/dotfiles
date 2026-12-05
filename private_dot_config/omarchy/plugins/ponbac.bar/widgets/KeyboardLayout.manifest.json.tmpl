@@ -1,0 +1,1 @@
+{{- $f := joinPath .chezmoi.sourceDir ".chezmoitemplates" "desktop" .chezmoi.hostname "omarchy/plugins/ponbac.bar/widgets/KeyboardLayout.manifest.json" -}}{{- if stat $f -}}{{ include $f }}{{- end -}}

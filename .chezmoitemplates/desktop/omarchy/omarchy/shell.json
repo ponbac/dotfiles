@@ -1,17 +1,22 @@
 {
   "bar": {
-    "centerAnchor": "omarchy.clock",
+    "background": "opaque",
+    "id": "ponbac.bar",
     "layout": {
       "center": [
         {
-          "id": "omarchy.indicators"
-        },
-        {
-          "id": "omarchy.clock",
           "format": "ddd d MMM HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "omarchy.clock",
           "verticalFormat": "HH\n—\nmm"
-        },
+        }
+      ],
+      "centerBegin": [
+        {
+          "id": "omarchy.indicators"
+        }
+      ],
+      "centerEnd": [
         {
           "id": "omarchy.weather"
         },
@@ -61,10 +66,13 @@
           "id": "omarchy.network"
         },
         {
+          "id": "omarchy.mv7plus"
+        },
+        {
           "id": "omarchy.audio"
         },
         {
-          "id": "ponbac.monitor"
+          "id": "omarchy.monitor"
         },
         {
           "id": "omarchy.power"
@@ -73,13 +81,12 @@
           "id": "ponbac.keyboard-layout"
         }
       ],
-      "centerBegin": [],
-      "centerEnd": [],
       "tray": []
     },
-    "position": "top",
-    "transparent": false,
-    "id": "ponbac.bar"
+    "position": "top"
+  },
+  "dock": {
+    "visibility": "hidden"
   },
   "idle": {
     "lock": 3600,

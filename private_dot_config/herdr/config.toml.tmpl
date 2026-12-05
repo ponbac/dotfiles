@@ -129,3 +129,8 @@ pi = [
   [{ token = "$summary", fg = "#89b4fa", dim = true }],
   [{ token = "workspace", dim = true }, { token = "$branch", dim = true }, { token = "$added", fg = "#a6e3a1" }, { token = "$deleted", fg = "#f38ba8" }],
 ]
+{{- if or (eq .chezmoi.hostname "omarchy") (eq .chezmoi.hostname "omarchy-laptop") }}
+
+[update]
+version_check = false
+{{- end }}
