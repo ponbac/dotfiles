@@ -1,20 +1,24 @@
 {
   "bar": {
-    "centerAnchor": "omarchy.clock",
+    "id": "ponbac.bar",
     "layout": {
       "center": [
+        {
+          "format": "ddd d MMM HH:mm",
+          "formatAlt": "d MMMM 'W'ww yyyy",
+          "id": "omarchy.clock",
+          "verticalFormat": "HH\n—\nmm"
+        }
+      ],
+      "centerBegin": [
         {
           "id": "omarchy.indicators"
         },
         {
           "id": "ponbac.toki"
-        },
-        {
-          "id": "omarchy.clock",
-          "format": "ddd d MMM HH:mm",
-          "formatAlt": "d MMMM 'W'ww yyyy",
-          "verticalFormat": "HH\n—\nmm"
-        },
+        }
+      ],
+      "centerEnd": [
         {
           "id": "omarchy.weather"
         },
@@ -57,6 +61,9 @@
           "id": "omarchy.network"
         },
         {
+          "id": "omarchy.mv7plus"
+        },
+        {
           "id": "omarchy.audio"
         },
         {
@@ -68,27 +75,40 @@
         {
           "id": "ponbac.keyboard-layout"
         }
-      ]
+      ],
+      "tray": []
     },
     "position": "top",
-    "transparent": false,
-    "id": "ponbac.bar"
+    "transparent": false
+  },
+  "cloneSourceRestores": [
+    "ponbac.idle"
+  ],
+  "disabledPlugins": [
+    "omarchy.idle"
+  ],
+  "dock": {
+    "pinned": [
+      "org.gnome.Nautilus",
+      "omarchy-browser",
+      "omarchy-terminal",
+      "omarchy-agent",
+      "omacalc",
+      "omawrite",
+      "cliamp",
+      "Game Vibes"
+    ],
+    "visibility": "hidden"
   },
   "idle": {
+    "display": 900,
     "lock": 1800,
-    "screensaver": 0,
-    "display": 900
+    "screensaver": 0
   },
   "plugins": [
     {
       "id": "ponbac.idle"
     }
   ],
-  "version": 1,
-  "disabledPlugins": [
-    "omarchy.idle"
-  ],
-  "cloneSourceRestores": [
-    "ponbac.idle"
-  ]
+  "version": 1
 }
