@@ -2,6 +2,8 @@
 {{- $current := dict -}}
 {{- if .chezmoi.stdin -}}{{- $current = fromJson .chezmoi.stdin -}}{{- end -}}
 {{- $policy := include (joinPath .chezmoi.sourceDir ".chezmoitemplates" "agents" "pi-settings.json") | fromJson -}}
+{{- /* Keep host-local extension selections alongside shared exclusions. */ -}}
+{{- $_ := set $policy "extensions" (concat (get $current "extensions" | default list) $policy.extensions | uniq) -}}
 {{- /* The installer owns Plannotator's matching release pin; never downgrade it. */ -}}
 {{- range $entry := ($current.packages | default list) -}}
   {{- $source := "" -}}

@@ -1,4 +1,7 @@
 {
+  "extensions": [
+    "-~/.pi/agent/extensions/omarchy/extensions/web-search.ts"
+  ],
   "packages": [
     {
       "source": "npm:@plannotator/pi-extension",

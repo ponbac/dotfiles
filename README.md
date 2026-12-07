@@ -192,6 +192,15 @@ Bring those edits back and review them before using SSH deployment.
   restart keeps the old namespace). Future applies do not restart running apps automatically.
   Validate the policy with `python3 -B -m unittest discover -s tools -p 'test_vicinae_policy.py' -v`.
 
+Pi uses `pi-web-access` with `provider: auto`: with the active `openai-codex`
+model it prefers Codex-backed search (after any configured SearXNG), with Exa
+available as a fallback. Existing host-local API keys are preserved. See the
+[extension's provider documentation](https://github.com/nicobailon/pi-web-access#readme).
+The settings merge preserves host-local extension selections and appends a shared
+exclusion for Omarchy's bundled `web-search.ts`: it registers the same `web_search`
+tool and otherwise prevents Pi from starting. Other Omarchy extensions remain
+enabled; the exclusion is harmless on hosts without the bundle.
+
 Agent `modify_` sources merge selected keys with current settings. They preserve
 host-local tokens, project trust, desktop-generated Codex plugins/marketplaces,
 and unrelated state. When a merge changes no data, the live file is kept byte for byte
