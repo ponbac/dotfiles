@@ -30,6 +30,7 @@ explicitly requested it.
    an ambiguous result because that can create duplicate messages.
 
 Use `--silent` only when the user asks for a silent notification.
+Use `--parse-mode HTML` (preferred for structured updates: `<b>`, `<i>`, `<code>`, `<pre>`, `<blockquote>`, `<a href="...">`; HTML-escape dynamic `&`, `<`, `>`) or `--parse-mode MarkdownV2` when rich Telegram formatting is requested.
 
 ## Send an image or video
 

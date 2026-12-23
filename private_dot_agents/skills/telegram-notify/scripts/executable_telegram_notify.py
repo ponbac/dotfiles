@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import mimetypes
 import os
@@ -20,6 +21,7 @@ MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_VIDEO_BYTES = 50 * 1024 * 1024
 DEFAULT_TIMEOUT_SECONDS = 60
 ALLOWED_CONFIG_KEYS = {"TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"}
+PARSE_MODES = ("HTML", "MarkdownV2")
 
 
 def fail(message: str) -> NoReturn:
@@ -126,7 +128,12 @@ def build_message(args: argparse.Namespace, media_kind: str | None) -> str:
         fail("message is empty")
 
     if args.source:
-        message = f"[{args.source}] {message}" if message else f"[{args.source}]"
+        source_label = (
+            html.escape(args.source)
+            if getattr(args, "parse_mode", None) == "HTML"
+            else args.source
+        )
+        message = f"[{source_label}] {message}" if message else f"[{source_label}]"
 
     maximum = MAX_CAPTION_LENGTH if media_kind else MAX_TEXT_LENGTH
     label = "caption" if media_kind else "message"
@@ -228,6 +235,7 @@ def build_request(
     silent: bool,
     media_kind: str | None,
     media_path: Path | None,
+    parse_mode: str | None = None,
 ) -> request.Request:
     encoded_token = parse.quote(token, safe=":")
     fields = {
@@ -238,6 +246,8 @@ def build_request(
     if media_kind is None:
         url = f"https://api.telegram.org/bot{encoded_token}/sendMessage"
         fields["text"] = text
+        if parse_mode:
+            fields["parse_mode"] = parse_mode
         body = parse.urlencode(fields).encode("utf-8")
         content_type = "application/x-www-form-urlencoded"
     else:
@@ -247,6 +257,8 @@ def build_request(
         file_field = "photo" if media_kind == "image" else "video"
         if text:
             fields["caption"] = text
+            if parse_mode:
+                fields["parse_mode"] = parse_mode
         guessed_type = mimetypes.guess_type(media_path.name)[0]
         fallback_type = "image/jpeg" if media_kind == "image" else "video/mp4"
         body, boundary = multipart_body(
@@ -298,6 +310,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("message", nargs="*", help="message text or media caption")
     parser.add_argument("--source", help="agent label to prefix")
+    parser.add_argument(
+        "--parse-mode",
+        choices=PARSE_MODES,
+        help="Telegram message formatting mode (HTML or MarkdownV2)",
+    )
     parser.add_argument("--silent", action="store_true", help="send without sound")
     parser.add_argument(
         "--stdin", action="store_true", help="read the message or caption from stdin"
@@ -338,6 +355,8 @@ def main() -> int:
             "kind": media_kind or "text",
             "silent": args.silent,
         }
+        if args.parse_mode:
+            output["parse_mode"] = args.parse_mode
         if media_path is None:
             output["text"] = message
         else:
@@ -353,7 +372,7 @@ def main() -> int:
 
     token, chat_id = load_credentials(args.config)
     api_request = build_request(
-        token, chat_id, message, args.silent, media_kind, media_path
+        token, chat_id, message, args.silent, media_kind, media_path, args.parse_mode
     )
     response = send(api_request, args.timeout)
     result = response.get("result")

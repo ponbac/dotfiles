@@ -31,6 +31,27 @@ class TelegramNotifyTest(unittest.TestCase):
         )
         self.assertIn(b"text=hello+world", api_request.data)
         self.assertIn(b"disable_notification=false", api_request.data)
+        self.assertNotIn(b"parse_mode=", api_request.data)
+
+    def test_builds_html_formatted_text_request(self) -> None:
+        api_request = telegram_notify.build_request(
+            "123:secret", "456", "<b>hello</b>", False, None, None, "HTML"
+        )
+
+        self.assertIn(b"parse_mode=HTML", api_request.data)
+        self.assertIn(b"text=%3Cb%3Ehello%3C%2Fb%3E", api_request.data)
+
+    def test_escapes_source_prefix_in_html_mode(self) -> None:
+        args = argparse.Namespace(
+            stdin=False,
+            message=["<b>done</b>"],
+            source="A&B<1>",
+            parse_mode="HTML",
+        )
+        self.assertEqual(
+            telegram_notify.build_message(args, None),
+            "[A&amp;B&lt;1&gt;] <b>done</b>",
+        )
 
     def test_builds_image_multipart_request_with_caption(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
