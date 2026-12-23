@@ -1,12 +1,16 @@
 ---
 name: full-stop
 description: 'Build with the other model as gatekeeper, and stop before the merge. Use when the user says "full stop" or "full-stop draft", says "crossbuild" (`finish: push` means `draft`), asks for the Astra/Opus "review and second opinion way of working", or a brief requires it.'
-argument-hint: "[draft]"
+argument-hint: "[draft] [astra|opus|neon|fable|sol]"
 ---
 
 # Full stop
 
 You build. The other model checks your work at the plan and the diff. You own the work until the PR is ready for the user to merge. Never merge, enable auto-merge, or push to the default branch. Repeat steps 1–5 for each PR when the work spans several.
+
+A model named in the request ("full-stop neon", "Astra as reviewer") is the reviewer in steps 1 and 4. Otherwise `second-opinion` picks it.
+
+**Stack limit.** Before starting a sixth PR on top of five unmerged ones, stop and ask. Report which PRs are ready, how big the stack is against the goal, and whether you recommend merging, shrinking or going on. This holds even when an approved plan or a `/goal` lists more PRs, unless the user gave a number or already told you to go past the limit.
 
 1. **Plan.** Read `AGENTS.md` and the docs relevant to the task. Write the plan: approach, files, contracts, tests and open product decisions. Run `second-opinion` on the plan and adjudicate it. This gate always runs. While `second-opinion` is running, do not start implementing the planned production changes or edit the shared checkout the reviewer is reading; use the wait only for read-only work or isolated repro/environment setup, then adjudicate the review before coding. If a real product decision remains, ask. A point the reviewer marks as the user's call is one. Proceed on everything else.
 2. **Implement.** Run `refactor-pass`, then the repository's full check (for example `bun run check:all`). Report the results exactly as they came out.

@@ -20,16 +20,16 @@ Write to `explain-output/` in the current directory, or `explain-output-YYYY-MM-
 
 ## 1. Establish the change
 
-Resolve the repository and exact before/after scope before creating output files. Inspect repository instructions and status. Prefer Jujutsu in a JJ-managed workspace; use Git in a linked Git worktree.
+Resolve the repository and exact before/after scope before creating output files. Inspect repository instructions and status.
 
 | Input | Scope |
 |---|---|
 | PR URL | Read the PR description and discussion as context; resolve its base and head, then inspect its actual diff and source. |
-| Commit or JJ change | Explain that revision relative to its parent. For a merge with no clear mainline, resolve the intended parent before proceeding. |
+| Commit | Explain that revision relative to its parent. For a merge with no clear mainline, resolve the intended parent before proceeding. |
 | Explicit revision range | Use the requested endpoints; state whether the comparison uses a merge base or a direct endpoint diff. |
-| No input | In Git, prefer tracked staged and unstaged edits together against HEAD. Inspect relevant untracked source files, excluding generated output. In JJ, prefer the current nonempty working-copy change against its parent. If these are empty, inspect the current branch/bookmark and recent history to identify the active change. |
+| No input | Prefer tracked staged and unstaged edits together against HEAD. Inspect relevant untracked source files, excluding generated output. If these are empty, inspect the current branch and recent history to identify the active change. |
 
-For a clean Git branch with a clear PR target or default branch, compare against that target's merge base. For an empty JJ working copy, inspect the nearest nonempty ancestor and active bookmark stack; select the active change only when context supports it. An upstream tracking branch alone is not evidence of the intended PR base. Ask one focused question when multiple plausible scopes remain. If no repository or change can be established, ask what to explain.
+For a clean Git branch with a clear PR target or default branch, compare against that target's merge base. An upstream tracking branch alone is not evidence of the intended PR base. Ask one focused question when multiple plausible scopes remain. If no repository or change can be established, ask what to explain.
 
 Record the selected base, head, and local-edit scope. Read the diff, surrounding implementation on both sides, relevant callers, and existing tests. Trace the changed execution or data flow far enough to explain its consequences. Account for every changed area: central to the story, supporting it, or explicitly outside the chosen focus.
 
