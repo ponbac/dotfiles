@@ -65,10 +65,7 @@ The attachment and thread operations require code write permission. The rollback
 
 ## Repository-state check
 
-Capture repository state immediately before publication and compare it afterward:
-
-- Git worktree mode: `git status --porcelain=v1 --untracked-files=all`
-- JJ mode: `jj status`
+Capture repository state immediately before publication and compare it afterward with `git status --porcelain=v1 --untracked-files=all`.
 
 Attachment publication should not modify repository state. If it changed, report the difference and do not silently clean or commit it.
 

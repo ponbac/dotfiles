@@ -1,0 +1,4 @@
+interface:
+  display_name: "Catch up"
+  short_description: "Get back into old work, or see where a project stands"
+  default_prompt: "Use $catch-up to get me back into this thread."

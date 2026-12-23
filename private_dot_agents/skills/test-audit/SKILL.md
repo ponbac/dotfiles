@@ -40,7 +40,7 @@ Before choosing commands or test locations:
    needed to identify focused commands and the required final verification.
 3. Identify infrastructure, isolation, credentials, cleanup wrappers, and
    restrictions on where tests may be added.
-4. Check working-copy state using the repository's Git or Jujutsu workflow.
+4. Check working-copy state with `git status`.
    Preserve unrelated changes.
 
 Repository instructions govern execution. Do not assume Bun, Vitest, Cargo,

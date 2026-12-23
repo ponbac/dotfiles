@@ -10,7 +10,6 @@ Modernize the idea, not just the branch. A clean rebase does not prove that the 
 ## Guardrails
 
 - Always check to make sure you have pulled the latest origin for your branch, the default branch, and any other branch related to your work before starting.
-- Choose the VCS as `commit-and-push` step 1 does: `git` in a linked worktree, otherwise `jj` when `jj root` succeeds. Resolve JJ conflicts with `jj-merge-conflict`.
 - Treat existing worktree changes as user-owned. Use a disposable worktree when the active worktree is dirty or is being used for other work.
 - Modernizing authorizes rebasing and updating the PR branch. It does not authorize merging, closing, changing the base branch, or expanding scope.
 - Never use an unqualified force push. Update a rebased branch with `--force-with-lease` against the head SHA observed before the rebase.
@@ -56,7 +55,7 @@ For a `MODERNIZE` disposition:
 3. Resolve each conflict according to the PR's current intent and the base branch's newer invariants. If a conflict reveals a product or architecture disagreement, stop and reconsider the disposition instead of guessing.
 4. Compare the pre-rebase and post-rebase commit series with `git range-diff` and inspect the final diff. Confirm that no intentional behavior disappeared and no already-landed behavior was reintroduced.
 5. Run the repository's focused checks for the touched area. Distinguish real failures from pre-existing or infrastructure failures.
-6. Push with `--force-with-lease` tied to the previously observed remote head, or `jj git push` in JJ mode. If the push is rejected, fetch and reassess rather than overwriting new work.
+6. Push with `--force-with-lease` tied to the previously observed remote head. If the push is rejected, fetch and reassess rather than overwriting new work.
 
 Do not merge the PR.
 

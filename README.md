@@ -98,7 +98,10 @@ Bring those edits back and review them before using SSH deployment.
   step is needed on each host. `socratic-tutor` is vendored the same way from
   [janestreet/agent_skills at `7c6715c`](https://github.com/janestreet/agent_skills/tree/7c6715c29548a3b39d4a9545c698ee4fd17a7213/socratic-tutor),
   with its MIT license. It may trigger on "teach me" / "quiz me"; the manual
-  `teach` skill builds a multi-session learning workspace instead.
+  `teach` skill builds a multi-session learning workspace instead. `modernize` and
+  `catch-up` are adapted from [t3dotgg/tstack](https://github.com/t3dotgg/tstack).
+  Skills take model versions from `second-opinion/MODELS.md`, so a new model is one edit
+  there; the Codex and Pi defaults are in `.chezmoitemplates/agents/`.
 - Antigravity (`agy`) reads the whole shared library through
   `~/.gemini/config/skills.json`, which points at `~/.agents/skills`; no per-skill
   links. It honors `disable-model-invocation`. Omarchy's own links in

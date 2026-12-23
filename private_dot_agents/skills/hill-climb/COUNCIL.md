@@ -4,12 +4,7 @@ Two judges score screenshots. Scores are vibes and drift between runs, so every 
 
 ## Judges
 
-| Judge | `delegate_task` target |
-| --- | --- |
-| Astra | `{providerInstanceId:"codex", model:"gpt-6.2-astra", options:{reasoningEffort:"high"}}` |
-| Opus | `{providerInstanceId:"claudeAgent", model:"claude-opus-5-5", options:{effort:"high"}}` |
-
-These are the default judges. Pontus may add or swap judges in step 1, such as Fable 5.2, and each judge gets the same brief. The filter and the revert rule need at least two judges to agree, and the target still has to hold for every judge.
+The default judges are **Astra** and **Opus**, with the targets in [MODELS.md](../second-opinion/MODELS.md). Pontus may add or swap judges in step 1, such as Fable, and each judge gets the same brief. The filter and the revert rule need at least two judges to agree, and the target still has to hold for every judge.
 
 Check the IDs with `orchestrator_capabilities` once per climb. If a judge is unavailable, stop and tell Pontus rather than swapping in another model.
 
